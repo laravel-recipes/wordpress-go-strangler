@@ -1,6 +1,6 @@
 # WordPress inside Laravel for Go
 
-An unchanged WordPress site (WordPress 7.2 with Yoast SEO, Contact Form 7 and Redirection) runs inside a Laravel for Go app (go.laravel.com v0.2.0, no framework changes) through FrankenPHP. Go routes win, and everything else, including wp-admin, falls through to WordPress. The layout copies the Laravel strangler template: `wordpress/` is the site, `goapp/` is the new side.
+An unchanged WordPress site (WordPress 7.2 with Yoast SEO, Contact Form 7 and Redirection) runs inside a Laravel for Go app (go.laravel.com v0.2.0, no framework changes) through FrankenPHP. Go routes win, and everything else, including wp-admin, falls through to WordPress. The layout copies the Laravel strangler template: `wordpress/` is the site, `goapp/` is the new side. It runs on Laravel Cloud at https://wordpress.laravel.recipes, where `/about/` is the page Go serves.
 
 - `goapp/wordpress/` embeds WordPress (classic mode, with nginx's usual WordPress rules). It also reads `wp-config.php` and checks WordPress's `wordpress_logged_in_*` cookie in Go: the HMAC from the site's salts, then the session token in `session_tokens`. It makes and checks WordPress nonces, and fetches rendered pages through the REST API in-process.
 - `goapp/handlers/pages/` serves `/about/` from Go: Go's layout and login check, with WordPress's rendered content and Yoast's `<head>`.
