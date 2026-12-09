@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{/* Yoast SEO's title, canonical, Open Graph and schema tags, rendered by WordPress */}}
+    {{.Page.SEOHead}}
+    <style>
+        body { font: 17px/1.6 system-ui, sans-serif; margin: 0; color: #1d2327; background: #f6f7f7; }
+        header { background: #0b3d2e; color: #fff; padding: .8rem 1.5rem; display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; }
+        header a { color: #d7f5e6; text-decoration: none; }
+        header .brand { font-weight: 700; color: #fff; margin-right: auto; }
+        main { max-width: 46rem; margin: 2rem auto; padding: 0 1.25rem; }
+        article { background: #fff; padding: 1.5rem 2rem; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+        article img { max-width: 100%; height: auto; }
+        .badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .15rem .55rem; border-radius: 999px; background: #00a32a; color: #fff; vertical-align: middle; }
+        .panel { margin-top: 1.5rem; background: #fff; border-left: 4px solid #00a32a; padding: 1rem 1.25rem; border-radius: 6px; font-size: .92rem; }
+        .panel dt { font-weight: 600; float: left; clear: left; width: 11rem; }
+        .panel dd { margin: 0 0 .35rem 11rem; }
+        code { background: #f0f0f1; padding: 0 .3rem; border-radius: 3px; }
+    </style>
+</head>
+<body>
+<header>
+    <a class="brand" href="/">New site (Go)</a>
+    <a href="/">Home</a>
+    <a href="/about/">About</a>
+    <a href="/contact/">Contact</a>
+    {{with .User}}
+        <span>Hi, {{.DisplayName}}</span>
+        <a href="/wp-admin/">Dashboard</a>
+        <a href="{{$.LogoutURL}}">Log out</a>
+    {{else}}
+        <a href="/wp-login.php?redirect_to=%2Fabout%2F">Log in</a>
+    {{end}}
+</header>
+<main>
+    <article>
+        <h1>{{.Page.Title}} <span class="badge">Served by Laravel for Go</span></h1>
+        {{.Page.Content}}
+        {{if .CanEdit}}<p><a href="{{.EditURL}}">Edit this page in WordPress</a></p>{{end}}
+    </article>
+    <dl class="panel">
+        <dt>Layout</dt><dd>Go template; PHP rendered only the content below the title</dd>
+        <dt>Content</dt><dd>WordPress REST API, called in-process (page {{.Page.ID}}, modified {{.Page.Modified}} UTC)</dd>
+        <dt>Login cookie</dt><dd>{{.Login}} (checked in Go with the site's salts and session tokens)</dd>
+        {{with .User}}
+        <dt>User</dt><dd>{{.Login}} &lt;{{.Email}}&gt;, {{$.Roles}}</dd>
+        <dt>Log out link</dt><dd>nonce made in Go, checked by WordPress</dd>
+        {{end}}
+    </dl>
+</main>
+</body>
+</html>
