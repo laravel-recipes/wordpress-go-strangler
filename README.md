@@ -6,16 +6,37 @@ An unchanged WordPress site (WordPress 7.2 with Yoast SEO, Contact Form 7 and Re
 - `goapp/handlers/pages/` serves `/about/` from Go: Go's layout and login check, with WordPress's rendered content and Yoast's `<head>`.
 - `goapp/commands/commands.go` runs WordPress's due cron events every minute (`DISABLE_WP_CRON` is set) and makes `app wp …` run WP-CLI with the embedded PHP.
 
+`wordpress/wp-config.php` reads the database URL, the salts and the site URL from the environment, and the Go side reads the same variables, so nothing secret is committed.
+
 ## Run it
 
 ```bash
 cd goapp
-PHP_EMBED_ARCHIVE=../dist/php-embed-8.4.28-linux-x86_64.tar.gz ./build.sh   # or a php-embed release on arm64
-cp .env.example .env    # DATABASE_URL=mariadb://wp:wp@127.0.0.1:3306/wordpress, APP_KEY, CACHE_STORE=memory
-./app wp core install --url=https://your.host --title=Site --admin_user=admin --admin_email=you@example.com
+PHP_EMBED_ARCHIVE=../dist/php-embed-8.4.28-linux-x86_64.tar.gz ./build.sh   # on arm64, plain ./build.sh downloads php-embed
+cp .env.example .env    # fill in APP_KEY and the WP_* salts
+ADMIN_PASSWORD=... EDITOR_PASSWORD=... ./demo-content.sh   # installs the demo site
 PORT=8000 ./run.sh      # web
 ./schedule.sh           # scheduler, including wp-cron
 ```
+
+## Deploy to Laravel Cloud
+
+| Setting | Value |
+| --- | --- |
+| Application root directory | `goapp` |
+| Build command | `./cloud-build.sh` |
+| Start command | `./app` |
+| Deploy command | `if ./app wp core is-installed; then ./app wp core update-db; fi` |
+| Resources | a Laravel MySQL database |
+| Scheduler | On (runs wp-cron) |
+| Variables | `APP_URL`, the eight `WP_*` salts, `SESSION_DRIVER=cookie`, `CACHE_STORE=memory`, `QUEUE_CONNECTION=sync` |
+| Custom domain | Required, with **Path blocking** off in the environment's Firewall tab |
+
+Then install the site with a one-off command: `ADMIN_PASSWORD=... EDITOR_PASSWORD=... ./demo-content.sh`.
+
+**WordPress needs a custom domain on Cloud.** Cloud's edge always blocks `/wp-admin`, `/wp-login.php`, `/wp-content`, `/wp-includes`, `/wp-json` and `.php` URLs on the `*.laravel.cloud` domain, with a 404 that never reaches the app. On that domain the Go page and WordPress's front-end pages answer, but the admin, login and theme assets don't. Path blocking can be turned off only for custom domains.
+
+**Uploads don't survive a deploy.** Cloud's disk is per instance and replaced on each deploy, so a real site needs its media on object storage (an S3 offload plugin). This demo doesn't upload media.
 
 The PHP archive is a slim x86_64 build of php-embed with only WordPress's extensions:
 `EXTENSIONS=bcmath,ctype,curl,dom,exif,fileinfo,filter,gd,iconv,mbstring,mysqli,mysqlnd,opcache,openssl,pcntl,phar,posix,session,simplexml,sodium,tokenizer,xml,xmlreader,xmlwriter,zip,zlib ./build.sh 8.4`
@@ -27,3 +48,5 @@ The PHP archive is a slim x86_64 build of php-embed with only WordPress's extens
 - **Read WordPress cookies raw.** `EncryptCookies` drops every cookie it can't decrypt, so the auth check reads the header itself.
 - **Trust the proxy that ends TLS.** Otherwise Laravel for Go strips `X-Forwarded-Proto`, and WordPress, which knows HTTPS only from `$_SERVER['HTTPS']`, redirects to itself.
 - **Drop `--no-interaction` for WP-CLI.** The scheduler adds it to every command, and WP-CLI reads it as `--interaction=false`.
+- **Avoid WP-CLI commands that rerun WP-CLI.** Embedded PHP has no `PHP_BINARY`, so commands such as `wp rewrite structure` fail at their child process. `demo-content.sh` sets the option and runs `wp rewrite flush` instead.
+- **Clear Cloud's `DB_CONNECTION`.** Cloud sets `DB_CONNECTION=mysql` for Laravel PHP, and Laravel for Go has no connection by that name.
