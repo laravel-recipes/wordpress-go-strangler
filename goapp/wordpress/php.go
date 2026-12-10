@@ -104,10 +104,11 @@ func handler(server *frankenphp.Server, root string, logger *slog.Logger) http.H
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = Untrimmed(r)
 		// A proxy in front of WordPress, such as the Laravel CMS, reaches it
-		// on another hostname and names the site's in X-Forwarded-Host.
-		// WordPress redirects any other host to its own, so take it, but only
-		// when it's the site's: anyone can send the header.
-		if forwarded := r.Header.Get("X-Forwarded-Host"); site != nil && forwarded != "" && forwarded == site.Host && r.Host != forwarded {
+		// on another hostname and names the site's in X-Site-Host (Laravel
+		// Cloud's edge overwrites X-Forwarded-Host). WordPress builds links
+		// such as login redirects from the host, so take it, but only when
+		// it's the site's: anyone can send the header.
+		if forwarded := r.Header.Get("X-Site-Host"); site != nil && forwarded != "" && forwarded == site.Host && r.Host != forwarded {
 			r = r.Clone(r.Context())
 			r.Host = forwarded
 		}
