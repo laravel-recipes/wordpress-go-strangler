@@ -1,10 +1,14 @@
 package bootstrap
 
 import (
+	"net/url"
+	"os"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/mysql"
+	"go.laravel.com/middleware"
 
 	"app/commands"
 	"app/database/schema"
@@ -26,6 +30,12 @@ func Options(site *wordpress.Site) laravel.Options {
 		// (Laravel Cloud trusts its proxy by default.)
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Proxies = append(m.Proxies, "127.0.0.0/8", "::1")
+			// A proxy in front of WordPress, such as the Laravel CMS, reaches
+			// it on a hostname of its own, which production would refuse.
+			if origin := os.Getenv("ORIGIN_HOST"); origin != "" {
+				site, _ := url.Parse(os.Getenv("APP_URL"))
+				m.Replace(middleware.TrustHosts{Hosts: []string{site.Hostname(), "*." + site.Hostname(), origin}})
+			}
 		},
 		Configure: func(cfg *config.Config, env *config.Env) {
 			// Laravel Cloud sets DB_CONNECTION=mysql for Laravel PHP's
