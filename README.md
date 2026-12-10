@@ -4,6 +4,7 @@ An unchanged WordPress site (WordPress 7.2 with Yoast SEO, Contact Form 7 and Re
 
 - `goapp/wordpress/` embeds WordPress (classic mode, with nginx's usual WordPress rules). It also reads `wp-config.php` and checks WordPress's `wordpress_logged_in_*` cookie in Go: the HMAC from the site's salts, then the session token in `session_tokens`. It makes and checks WordPress nonces, and fetches rendered pages through the REST API in-process.
 - `goapp/handlers/pages/` serves `/about/` from Go: Go's layout and login check, with WordPress's rendered content and Yoast's `<head>`.
+- `goapp/cms/` puts the [Laravel CMS](https://github.com/laravel-recipes/laravel-cms) in front of WordPress when `CMS_URL` is set. Each plain page view (a GET or HEAD with no query string, outside `/wp-*` and `.php`) goes to the CMS first, without the visitor's cookies. WordPress answers instead when the CMS returns 404 or 5xx, flags the page with `X-Cms-Unrendered` (a shortcode or block it can't render yet, such as Contact Form 7's form), or doesn't answer. The CMS's session cookies are dropped. Responses say who served them in `X-Served-By`: `go`, `cms`, `php` or `php-static`.
 - `goapp/commands/commands.go` runs WordPress's due cron events every minute (`DISABLE_WP_CRON` is set) and makes `app wp …` run WP-CLI with the embedded PHP.
 
 `wordpress/wp-config.php` reads the database URL, the salts and the site URL from the environment, and the Go side reads the same variables, so nothing secret is committed.
@@ -18,6 +19,8 @@ ADMIN_PASSWORD=... EDITOR_PASSWORD=... ./demo-content.sh   # installs the demo s
 PORT=8000 ./run.sh      # web
 ./schedule.sh           # scheduler, including wp-cron
 ```
+
+To put the CMS in front, run it and its scheduler (which re-imports every minute) from `../laravel-cms`, then set `CMS_URL=http://127.0.0.1:8100` in `goapp/.env` and restart the web process. Without `CMS_URL`, WordPress serves every unclaimed page as before.
 
 ## Deploy to Laravel Cloud
 
