@@ -1,6 +1,6 @@
 # WordPress inside Laravel for Go
 
-An unchanged WordPress site (WordPress 7.2 with Yoast SEO, Contact Form 7 and Redirection) runs inside a Laravel for Go app (go.laravel.com v0.2.0, no framework changes) through FrankenPHP. Go routes win, and everything else, including wp-admin, falls through to WordPress. The layout copies the Laravel strangler template: `wordpress/` is the site, `goapp/` is the new side. It runs on Laravel Cloud at https://wordpress.laravel.recipes, where `/about/` is the page Go serves.
+An unchanged WordPress site (WordPress 7.2 with Yoast SEO, Contact Form 7 and Redirection) runs inside a Laravel for Go app (go.laravel.com v0.2.0, no framework changes) through FrankenPHP. Go routes win, and everything else, including wp-admin, falls through to WordPress. The layout copies the Laravel strangler template: `wordpress/` is the site, `goapp/` is the new side. On Laravel Cloud it answers at https://wp-origin.laravel.recipes, behind the [Laravel CMS](https://github.com/laravel-recipes/laravel-cms), which serves https://wordpress.laravel.recipes and sends WordPress what it can't serve yet. Go's own `/about/` page answers only on the origin host now.
 
 - `goapp/wordpress/` embeds WordPress (classic mode, with nginx's usual WordPress rules). It also reads `wp-config.php` and checks WordPress's `wordpress_logged_in_*` cookie in Go: the HMAC from the site's salts, then the session token in `session_tokens`. It makes and checks WordPress nonces, and fetches rendered pages through the REST API in-process.
 - `goapp/handlers/pages/` serves `/about/` from Go: Go's layout and login check, with WordPress's rendered content and Yoast's `<head>`.
@@ -30,12 +30,14 @@ PORT=8000 ./run.sh      # web
 | Deploy command | `if ./app wp core is-installed; then ./app wp core update-db; fi` |
 | Resources | a Laravel MySQL database |
 | Scheduler | On (runs wp-cron) |
-| Variables | `APP_URL`, the eight `WP_*` salts, `SESSION_DRIVER=cookie`, `CACHE_STORE=memory`, `QUEUE_CONNECTION=sync` |
+| Variables | `APP_URL`, the eight `WP_*` salts, `SESSION_DRIVER=cookie`, `CACHE_STORE=memory`, `QUEUE_CONNECTION=sync`, and `ORIGIN_HOST` when a proxy such as the CMS reaches WordPress on its own hostname |
 | Custom domain | Required, with **Path blocking** off in the environment's Firewall tab |
 
 Then install the site with a one-off command: `ADMIN_PASSWORD=... EDITOR_PASSWORD=... ./demo-content.sh`.
 
 **WordPress needs a custom domain on Cloud.** Cloud's edge always blocks `/wp-admin`, `/wp-login.php`, `/wp-content`, `/wp-includes`, `/wp-json` and `.php` URLs on the `*.laravel.cloud` domain, with a 404 that never reaches the app. On that domain the Go page and WordPress's front-end pages answer, but the admin, login and theme assets don't. Path blocking can be turned off only for custom domains.
+
+**Behind a proxy, WordPress needs its own hostname and a header for the site's.** Cloud's edge routes by `Host` and overwrites `X-Forwarded-Host`, so the CMS calls `wp-origin.laravel.recipes` (named in `ORIGIN_HOST`, which production otherwise refuses) and sends the public host in `X-Site-Host`. The Go app hands that host to WordPress only when it matches `APP_URL`, so WordPress's links and login redirects stay on the public domain. Both domains are custom domains, with path blocking off.
 
 **Uploads don't survive a deploy.** Cloud's disk is per instance and replaced on each deploy, so a real site needs its media on object storage (an S3 offload plugin). This demo doesn't upload media.
 
