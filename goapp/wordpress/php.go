@@ -99,9 +99,18 @@ func Untrimmed(r *http.Request) *http.Request {
 // else runs /index.php with the original URI, which WordPress routes itself.
 func handler(server *frankenphp.Server, root string, logger *slog.Logger) http.Handler {
 	files := http.FileServer(http.Dir(root))
+	site, _ := url.Parse(os.Getenv("APP_URL"))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = Untrimmed(r)
+		// A proxy in front of WordPress, such as the Laravel CMS, reaches it
+		// on another hostname and names the site's in X-Forwarded-Host.
+		// WordPress redirects any other host to its own, so take it, but only
+		// when it's the site's: anyone can send the header.
+		if forwarded := r.Header.Get("X-Forwarded-Host"); site != nil && forwarded != "" && forwarded == site.Host && r.Host != forwarded {
+			r = r.Clone(r.Context())
+			r.Host = forwarded
+		}
 		path := filepath.Clean("/" + r.URL.Path)
 		if strings.Contains(path, "/.") {
 			// .htaccess, .user.ini, .git...
